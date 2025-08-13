@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blueprint Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117;
+            color: #c9d1d9;
+        }
+        .container {
+            max-width: 800px;
+        }
+        .loading-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #38a169;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 p-8 min-h-screen flex items-center justify-center">
+
+    <div class="container bg-gray-800 p-8 rounded-xl shadow-lg w-full">
+        <h1 class="text-3xl font-bold mb-6 text-center text-green-400">Generate Your Client Blueprint</h1>
+        <form id="blueprint-form" class="space-y-4">
+            <div>
+                <label for="firstName" class="block text-sm font-medium text-gray-400">Client First Name</label>
+                <input type="text" id="firstName" name="firstName" required class="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-gray-100 shadow-sm p-2 focus:border-green-500 focus:ring-green-500">
+            </div>
+            <div>
+                <label for="email" class="block text-sm font-medium text-gray-400">Client Email Address</label>
+                <input type="email" id="email" name="email" required class="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-gray-100 shadow-sm p-2 focus:border-green-500 focus:ring-green-500">
+            </div>
+            <div>
+                <label for="instagramHandle" class="block text-sm font-medium text-gray-400">Instagram Handle</label>
+                <input type="text" id="instagramHandle" name="instagramHandle" required class="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-gray-100 shadow-sm p-2 focus:border-green-500 focus:ring-green-500">
+            </div>
+            <div>
+                <label for="challenge" class="block text-sm font-medium text-gray-400">What are your top 1-2 problems with growing your OnlyFans?</label>
+                <textarea id="challenge" name="challenge" rows="3" required class="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-gray-100 shadow-sm p-2 focus:border-green-500 focus:ring-green-500"></textarea>
+            </div>
+            <button type="submit" id="generate-btn" class="w-full flex justify-center items-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out">
+                <span id="btn-text">Generate Blueprint</span>
+                <div id="loading-spinner" class="hidden loading-spinner ml-2"></div>
+            </button>
+        </form>
+
+        <div id="result-container" class="mt-8 hidden">
+            <h2 class="text-2xl font-bold mb-4 text-green-400">Blueprint Generated!</h2>
+            <div class="bg-gray-700 p-4 rounded-md flex items-center justify-between">
+                <a id="doc-link" href="#" target="_blank" class="text-blue-400 hover:underline break-all"></a>
+                <button id="copy-btn" class="ml-4 py-1 px-3 bg-gray-600 text-gray-100 rounded-md hover:bg-gray-500 transition duration-150 ease-in-out">
+                    <i class="fas fa-copy"></i>
+                </button>
+            </div>
+            <div id="message-box" class="mt-4 p-3 rounded-md hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('blueprint-form');
+            const generateBtn = document.getElementById('generate-btn');
+            const btnText = document.getElementById('btn-text');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            const resultContainer = document.getElementById('result-container');
+            const docLink = document.getElementById('doc-link');
+            const copyBtn = document.getElementById('copy-btn');
+            const messageBox = document.getElementById('message-box');
+
+            // IMPORTANT: Paste your Cloud Function URL here after you deploy it.
+            const CLOUD_FUNCTION_URL = 'YOUR_CLOUD_FUNCTION_URL_HERE';
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                // Show loading state
+                btnText.textContent = 'Generating...';
+                loadingSpinner.classList.remove('hidden');
+                generateBtn.disabled = true;
+                resultContainer.classList.add('hidden');
+                messageBox.classList.add('hidden');
+
+                const firstName = document.getElementById('firstName').value;
+                const email = document.getElementById('email').value;
+                const instagramHandle = document.getElementById('instagramHandle').value;
+                const challenge = document.getElementById('challenge').value;
+
+                try {
+                    const response = await fetch(CLOUD_FUNCTION_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            firstName,
+                            email,
+                            instagramHandle,
+                            challenge
+                        })
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error || 'Server error');
+                    }
+
+                    const result = await response.json();
+                    
+                    if (result && result.document_url) {
+                        docLink.href = result.document_url;
+                        docLink.textContent = result.document_url;
+                        resultContainer.classList.remove('hidden');
+                    } else {
+                        throw new Error('No document URL returned from server.');
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    displayMessage(`An error occurred: ${error.message}`, 'bg-red-500 text-white');
+                } finally {
+                    // Reset button state
+                    btnText.textContent = 'Generate Blueprint';
+                    loadingSpinner.classList.add('hidden');
+                    generateBtn.disabled = false;
+                }
+            });
+
+            copyBtn.addEventListener('click', () => {
+                const url = docLink.href;
+                
+                // Use a temporary input element for copying to the clipboard
+                const tempInput = document.createElement('input');
+                tempInput.value = url;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                
+                try {
+                    document.execCommand('copy');
+                    displayMessage('URL copied to clipboard!', 'bg-green-500 text-white');
+                } catch (err) {
+                    displayMessage('Failed to copy URL.', 'bg-red-500 text-white');
+                }
+                document.body.removeChild(tempInput);
+            });
+
+            function displayMessage(message, className) {
+                messageBox.textContent = message;
+                messageBox.className = `mt-4 p-3 rounded-md ${className}`;
+                messageBox.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
